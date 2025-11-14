@@ -1,0 +1,196 @@
+#include <iostream>
+#include <vector>
+#include <set>
+#include <map>
+#include <list>
+#include <string>
+#include <algorithm>
+#include <iomanip>
+
+using namespace std;
+
+class Produto {
+public:
+    string nome;
+    string categoria;
+    double preco;
+    int estoque;
+
+    Produto(string n, string c, double p, int e) : nome(n), categoria(c), preco(p), estoque(e) {}
+
+    void exibir() const {
+        cout << "  Nome: " << nome
+             << " | Categoria: " << categoria
+             << " | Preço: R$" << fixed << setprecision(2) << preco
+             << " | Estoque: " << estoque << endl;
+    }
+};
+
+class Inventario {
+private:
+    vector<Produto> produtos;
+    set<string> categorias_unicas;
+    map<string, int> contagem_por_categoria;
+    map<string, double> valor_total_por_categoria;
+    list<string> historico_vendas;
+
+    void atualizar_estruturas_auxiliares() {
+        categorias_unicas.clear();
+        contagem_por_categoria.clear();
+        valor_total_por_categoria.clear();
+
+        for (const auto& prod : produtos) {
+            categorias_unicas.insert(prod.categoria);
+            contagem_por_categoria[prod.categoria] += prod.estoque;
+            valor_total_por_categoria[prod.categoria] += (prod.preco * prod.estoque);
+        }
+    }
+
+public:
+    void adicionar_produto(const Produto& p) {
+        auto it = find_if(produtos.begin(), produtos.end(),
+                          [&](const Produto& prod) { return prod.nome == p.nome; });
+
+        if (it != produtos.end()) {
+            cout << "Produto '" << p.nome << "' já existe. Atualizando estoque e preço." << endl;
+            it->estoque += p.estoque;
+            it->preco = p.preco;
+            it->categoria = p.categoria;
+        } else {
+            produtos.push_back(p);
+            cout << "Produto '" << p.nome << "' adicionado." << endl;
+        }
+        atualizar_estruturas_auxiliares();
+    }
+
+    void buscar_produto(const string& nome) const {
+        cout << "\n🔎 Resultado da Busca por: " << nome << endl;
+        auto it = find_if(produtos.begin(), produtos.end(),
+                          [&](const Produto& p) { return p.nome == nome; });
+
+        if (it != produtos.end()) {
+            it->exibir();
+        } else {
+            cout << "  Produto não encontrado." << endl;
+        }
+    }
+
+    void listar_por_categoria(const string& categoria) const {
+        cout << "\n📋 Produtos na Categoria: " << categoria << endl;
+        bool encontrado = false;
+        for (const auto& p : produtos) {
+            if (p.categoria == categoria) {
+                p.exibir();
+                encontrado = true;
+            }
+        }
+        if (!encontrado) {
+            cout << "  Nenhum produto encontrado nesta categoria." << endl;
+        }
+    }
+
+    void calcular_valor_total() const {
+        double total = 0.0;
+        for (const auto& par : valor_total_por_categoria) {
+            total += par.second;
+        }
+        cout << "\n💰 Valor Total do Inventário: R$" << fixed << setprecision(2) << total << endl;
+    }
+
+    void registrar_venda(const string& nome_produto, int quantidade) {
+        auto it = find_if(produtos.begin(), produtos.end(),
+                          [&](const Produto& p) { return p.nome == nome_produto; });
+
+        if (it != produtos.end()) {
+            if (it->estoque >= quantidade) {
+                it->estoque -= quantidade;
+                historico_vendas.push_back(nome_produto + " (" + to_string(quantidade) + " un.)");
+                cout << "✅ Venda de " << quantidade << "x " << nome_produto << " registrada." << endl;
+
+                if (it->estoque == 0) {
+                    cout << "   Estoque de '" << nome_produto << "' zerado. Removendo do inventário principal." << endl;
+                    produtos.erase(it);
+                }
+                atualizar_estruturas_auxiliares();
+            } else {
+                cout << "❌ Erro: Estoque insuficiente de " << nome_produto << ". Disponível: " << it->estoque << endl;
+            }
+        } else {
+            cout << "❌ Erro: Produto '" << nome_produto << "' não encontrado no inventário." << endl;
+        }
+    }
+
+    void exibir_categorias() const {
+        cout << "\n🏷️ Categorias Únicas (set<string>):" << endl;
+        for (const auto& cat : categorias_unicas) {
+            cout << "  - " << cat << endl;
+        }
+    }
+
+    void exibir_contagem_por_categoria() const {
+        cout << "\n📊 Contagem Total em Estoque por Categoria (map<string, int>):" << endl;
+        for (const auto& par : contagem_por_categoria) {
+            cout << "  " << par.first << ": " << par.second << " unidades" << endl;
+        }
+    }
+
+    void exibir_valor_por_categoria() const {
+        cout << "\n💲 Valor Total em Estoque por Categoria (map<string, double>):" << endl;
+        for (const auto& par : valor_total_por_categoria) {
+            cout << "  " << par.first << ": R$" << fixed << setprecision(2) << par.second << endl;
+        }
+    }
+
+    void exibir_historico_vendas() const {
+        cout << "\n📜 Histórico de Vendas (list<string>):" << endl;
+        if (historico_vendas.empty()) {
+            cout << "  Nenhuma venda registrada." << endl;
+            return;
+        }
+        for (const auto& venda : historico_vendas) {
+            cout << "  > " << venda << endl;
+        }
+    }
+};
+
+int main() {
+    setlocale(LC_NUMERIC, "C");
+    Inventario loja;
+
+    cout << "--- 1. Adicionando Produtos ---" << endl;
+    loja.adicionar_produto({"Notebook X", "Eletrônicos", 3500.00, 10});
+    loja.adicionar_produto({"Smartphone Y", "Eletrônicos", 1800.00, 25});
+    loja.adicionar_produto({"Camiseta Basic", "Vestuário", 50.00, 100});
+    loja.adicionar_produto({"Calça Jeans", "Vestuário", 150.00, 50});
+    loja.adicionar_produto({"Mouse Gamer", "Eletrônicos", 120.00, 40});
+    loja.adicionar_produto({"Caderno A4", "Papelaria", 15.00, 200});
+    loja.adicionar_produto({"Notebook X", "Eletrônicos", 3600.00, 5});
+
+    cout << "\n--- Estruturas Auxiliares Após Adição ---";
+    loja.exibir_categorias();
+    loja.exibir_contagem_por_categoria();
+    loja.exibir_valor_por_categoria();
+    cout << "\n----------------------------------------" << endl;
+
+    loja.buscar_produto("Smartphone Y");
+    loja.buscar_produto("Monitor Z");
+
+    loja.listar_por_categoria("Eletrônicos");
+    loja.listar_por_categoria("Papelaria");
+
+    loja.calcular_valor_total();
+
+    cout << "\n--- 5. Registrando Vendas ---" << endl;
+    loja.registrar_venda("Smartphone Y", 2);
+    loja.registrar_venda("Camiseta Basic", 10);
+    loja.registrar_venda("Notebook X", 15);
+    loja.registrar_venda("Mouse Gamer", 50);
+    loja.registrar_venda("Produto Inexistente", 1);
+
+    cout << "\n--- Resultados Pós-Venda ---" << endl;
+    loja.calcular_valor_total();
+    loja.exibir_historico_vendas();
+    loja.exibir_contagem_por_categoria();
+
+    return 0;
+}
